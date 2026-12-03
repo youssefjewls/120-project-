@@ -1,3 +1,6 @@
 # Files Git should ignore (made automatically when Python runs)
 __pycache__/
 *.pyc
+
+# The saved high score is different on every computer
+highscore.txt

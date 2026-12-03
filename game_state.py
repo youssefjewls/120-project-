@@ -15,6 +15,10 @@
 # This file is plain Python (no pygame), so it can be tested on its own with:
 #     python -m doctest game_state.py -v
 
+import random      # For picking random molecules in endless mode (Lecture 11)
+import chemistry   # Kiera's file: the molecule and level data
+import rules       # Emerson's file: the catch rules
+
 
 def new_game():
     """ () -> dict
@@ -26,6 +30,10 @@ def new_game():
     main.py doesn't need lots of separate variables, and starting a new game
     resets everything at once.
 
+    >>> new_game()["lives"]
+    3
+    >>> new_game()["score"]
+    0
     """
     # Sets up the starting values of a new game in a dictionary.
     state = {
@@ -34,6 +42,14 @@ def new_game():
         "streak": 0, # The streak starts at 0.
         "speed_step": 0, # The speed step starts at 0.
         "next_life_at": 1000, # The player starts with 3 lives, and will gain an extra life at 1000 points.
+        "level_index": 0, # Which level we are on (0 is the first level).
+        "molecule_index": 0, # Which molecule in the level we are building.
+        "level_molecules": list(chemistry.LEVELS[0]["molecules"]), # Molecules to build this level (a copy, so Kiera's data never changes).
+        "target_formula": chemistry.LEVELS[0]["molecules"][0], # The molecule being built right now.
+        "collected": {}, # Atoms caught so far for this molecule, e.g. {"H": 1}.
+        "caught_order": [], # The order atoms were caught in, so a free radical can knock out the last one.
+        "catalyst_timer": 0.0, # Seconds of catalyst pull left (0 means no catalyst).
+        "seen_specials": [], # Special drops the player has already seen, so each message only shows once.
     }
     return state # Returns the dictionary with the starting values of a new game.
 
@@ -95,3 +111,226 @@ def lose_life(state):
     state["lives"] -= 1 # Lose a life.
     state["streak"] = 0 # Reset the streak to 0 when a life is lost.
     state["speed_step"] = max(0, state["speed_step"] - 2) # Decreases the speed by a step of 2. Max is used to keep speed step from going below 0.
+
+
+def fall_speed(step):
+    """ (int) -> float
+
+    Return how fast atoms fall (pixels per second) at this speed step.
+    Starts at 120, goes up 8% per step, and never goes above 300.
+
+    >>> fall_speed(0)
+    120.0
+    >>> round(fall_speed(10), 1)
+    216.0
+    >>> fall_speed(1000)
+    300.0
+    """
+    return min(120 * (1 + 0.08 * step), 300.0) # min caps the speed at 300 so the game never becomes impossible.
+
+
+def spawn_interval(step):
+    """ (int) -> float
+
+    Return the number of seconds between new atoms at this speed step.
+    Starts at 1.2, drops 0.05 per step, and never goes below 0.35.
+
+    >>> spawn_interval(0)
+    1.2
+    >>> round(spawn_interval(10), 2)
+    0.7
+    >>> spawn_interval(1000)
+    0.35
+    """
+    return max(0.35, 1.2 - 0.05 * step) # max stops it going below 0.35 seconds.
+
+
+def needed_chance(step):
+    """ (int) -> float
+
+    Return the chance (0 to 1) that the next atom is one the player needs.
+    Starts at 0.60, drops 0.03 per step, and never goes below 0.35.
+
+    >>> needed_chance(0)
+    0.6
+    >>> round(needed_chance(5), 2)
+    0.45
+    >>> needed_chance(1000)
+    0.35
+    """
+    return max(0.35, 0.60 - 0.03 * step) # max keeps the game fair by never going below 35%.
+
+
+def current_target(state):
+    """ (dict) -> dict
+
+    Return the atoms needed for the molecule being built right now.
+
+    >>> current_target(new_game())
+    {'H': 2, 'O': 1}
+    """
+    return chemistry.MOLECULES[state["target_formula"]]["atoms"]
+
+
+def on_catch(state, symbol, kind="normal"):
+    """ (dict, str, str) -> str
+
+    Apply the rules for an atom caught in the beaker and return what
+    happened: 'wrong', 'good', 'complete', 'radical' or 'catalyst'.
+    kind is 'normal', 'radical' or 'catalyst' (noble gases are never
+    caught, because they pass straight through the beaker).
+
+    >>> s = new_game()
+    >>> on_catch(s, "N")
+    'wrong'
+    >>> s["lives"]
+    2
+    >>> on_catch(s, "H")
+    'good'
+    >>> on_catch(s, "H")
+    'good'
+    >>> on_catch(s, "H")
+    'wrong'
+    >>> on_catch(s, "O")
+    'complete'
+    >>> s = new_game()
+    >>> on_catch(s, "H")
+    'good'
+    >>> on_catch(s, "OH", "radical")
+    'radical'
+    >>> s["collected"], s["score"]
+    ({}, 0)
+    >>> on_catch(s, "Pt", "catalyst")
+    'catalyst'
+    >>> s["catalyst_timer"]
+    6.0
+    """
+    # Free radical: knocks the last atom caught out of the beaker, takes
+    # away 50 points and cancels any catalyst. No life is lost.
+    if kind == "radical":
+        if len(state["caught_order"]) > 0:
+            last = state["caught_order"].pop()
+            state["collected"][last] = state["collected"][last] - 1
+            if state["collected"][last] == 0:
+                del state["collected"][last]
+        state["score"] = max(0, state["score"] - 50)
+        state["catalyst_timer"] = 0.0
+        return "radical"
+
+    # Catalyst: pulls needed atoms toward the beaker for 6 seconds.
+    if kind == "catalyst":
+        state["catalyst_timer"] = 6.0
+        return "catalyst"
+
+    target = current_target(state)
+
+    # Emerson's function decides if the atom is needed. This covers both
+    # wrong atoms and the "one too many" rule.
+    if not rules.is_atom_needed(target, state["collected"], symbol):
+        lose_life(state)
+        return "wrong"
+
+    rules.add_atom(state["collected"], symbol)
+    state["caught_order"].append(symbol)
+    state["streak"] = state["streak"] + 1
+    multiplier = streak_multiplier(state["streak"])
+    add_points(state, 10 * multiplier)
+
+    if rules.is_molecule_complete(target, state["collected"]):
+        level_number = state["level_index"] + 1
+        add_points(state, 100 * level_number * multiplier) # Bonus for finishing the molecule.
+        state["speed_step"] = state["speed_step"] + 1 # The game speeds up after every finished molecule.
+        return "complete"
+
+    return "good"
+
+
+def next_target(state):
+    """ (dict) -> str
+
+    Move on to the next molecule after one is finished. Return
+    'molecule' if there is another molecule in this level, or 'level'
+    if the level is finished and the next level has been set up.
+    After the last level, every level is 5 random molecules (endless mode).
+
+    >>> s = new_game()
+    >>> next_target(s)
+    'molecule'
+    >>> next_target(s)
+    'molecule'
+    >>> next_target(s)
+    'level'
+    >>> s["level_index"]
+    1
+    """
+    state["collected"] = {}
+    state["caught_order"] = []
+    state["molecule_index"] = state["molecule_index"] + 1
+
+    # Still molecules left in this level
+    if state["molecule_index"] < len(state["level_molecules"]):
+        state["target_formula"] = state["level_molecules"][state["molecule_index"]]
+        return "molecule"
+
+    # The level is finished, so set up the next one
+    state["level_index"] = state["level_index"] + 1
+    state["molecule_index"] = 0
+
+    if state["level_index"] < len(chemistry.LEVELS):
+        state["level_molecules"] = list(chemistry.LEVELS[state["level_index"]]["molecules"])
+    else:
+        # Endless mode: 5 random molecules per level
+        all_formulas = list(chemistry.MOLECULES.keys())
+        state["level_molecules"] = []
+        for i in range(5):
+            state["level_molecules"].append(random.choice(all_formulas))
+
+    state["target_formula"] = state["level_molecules"][0]
+    return "level"
+
+
+def first_time(state, kind):
+    """ (dict, str) -> bool
+
+    Return True the first time this kind of special drop is seen in a
+    game, and remember it so the next time returns False.
+
+    >>> s = new_game()
+    >>> first_time(s, "noble")
+    True
+    >>> first_time(s, "noble")
+    False
+    """
+    if kind in state["seen_specials"]:
+        return False
+    state["seen_specials"].append(kind)
+    return True
+
+
+def update_timers(state, dt):
+    """ (dict, float) -> NoneType
+
+    Count the catalyst timer down by dt seconds, never below 0.
+
+    >>> s = new_game()
+    >>> s["catalyst_timer"] = 1.0
+    >>> update_timers(s, 0.25)
+    >>> s["catalyst_timer"]
+    0.75
+    """
+    state["catalyst_timer"] = max(0.0, state["catalyst_timer"] - dt)
+
+
+def is_game_over(state):
+    """ (dict) -> bool
+
+    Return True iff the player has no lives left.
+
+    >>> s = new_game()
+    >>> is_game_over(s)
+    False
+    >>> s["lives"] = 0
+    >>> is_game_over(s)
+    True
+    """
+    return state["lives"] <= 0

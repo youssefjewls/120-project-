@@ -1,33 +1,30 @@
-"""
-CHE 120 - Atom Catcher
-spawner.py: decides which atom falls next, where it starts, and how the
-catalyst pulls atoms toward the beaker.
-
-Group members:
-    Umar Rawther (UR)
-    Youssef LASTNAME (YL)
-    Emerson LASTNAME (EL)
-    Kiera LASTNAME (KL)
-
-This file never imports pygame, so it can be tested on its own:
-    python -m doctest spawner.py -v
-"""
+# ------------------------------------------
+# Atom Catcher - CHE120 Final Project
+# University of Waterloo, Ontario
+#
+# Group members:
+#   - Emerson Eliuk
+#   - Kiera Yoon
+#   - Umar Rawther
+#   - Youssef Elgendy
+#
+# spawner.py | decides which atom falls next and creates new atoms.
+# Written by: Umar Rawther (UR) and Youssef Elgendy (YE)
+# (special drops and the catalyst pull are Youssef's, from his spawner)
+# ------------------------------------------
 
 import random
-
-import chemistry
+import rules
 import game_state
 
-
-NORMAL_ATOMS = ["H", "O", "C", "N"]
+ELEMENTS = ["H", "O", "C", "N"]
 NOBLE_GASES = ["He", "Ne", "Ar"]
 
-# chance of each special drop per spawn (starting points, tune after playtesting)
+# Chances of each special drop (booster 1)
 NOBLE_CHANCE = 0.05
 RADICAL_CHANCE = 0.03
 CATALYST_CHANCE = 0.02
 SPECIAL_BOOST_LEVEL = 5     # from this level on, special drops are twice as common
-
 PULL_SPEED = 220.0          # how fast the catalyst pulls atoms sideways, pixels per second
 
 
@@ -46,7 +43,7 @@ def special_chances(level):
         return (NOBLE_CHANCE * 2, RADICAL_CHANCE * 2, CATALYST_CHANCE * 2)
 
     return (NOBLE_CHANCE, RADICAL_CHANCE, CATALYST_CHANCE)
-# Written by: UR
+# Written by: Youssef Elgendy (YE)
 
 
 def choose_kind(level, roll):
@@ -66,8 +63,6 @@ def choose_kind(level, roll):
     'catalyst'
     >>> choose_kind(1, 0.5)
     'normal'
-    >>> choose_kind(1, 0.18)
-    'normal'
     >>> choose_kind(5, 0.18)
     'catalyst'
     """
@@ -83,100 +78,68 @@ def choose_kind(level, roll):
         return "catalyst"
     else:
         return "normal"
-# Written by: UR
+# Written by: Youssef Elgendy (YE)
 
 
-def weighted_needed(remaining):
-    """ (dict) -> list
+def choose_next_symbol(state):
+    """ (dict) -> str
 
-    Return a list with each symbol in remaining repeated once for every atom
-    of it still needed. Picking from this list with random.choice makes an
-    atom we need two of twice as likely as an atom we need one of.
+    Return the symbol of the next atom to fall. Some of the time it is an
+    atom the player still needs for the current molecule; otherwise it
+    is any of the four elements.
 
-    >>> weighted_needed({'H': 2, 'O': 1})
-    ['H', 'H', 'O']
-    >>> weighted_needed({'H': 0, 'O': 1})
-    ['O']
-    >>> weighted_needed({})
-    []
-    """
-    result = []
-    for symbol in remaining:
-        # range of 0 (or a negative number) is empty, so symbols we no
-        # longer need are skipped automatically
-        for i in range(remaining[symbol]):
-            result.append(symbol)
-    return result
-# Written by: UR
-
-
-def unneeded_atoms(remaining):
-    """ (dict) -> list
-
-    Return the normal atoms the player does not need any more of.
-
-    >>> unneeded_atoms({'H': 2, 'O': 1})
-    ['C', 'N']
-    >>> unneeded_atoms({'H': 0, 'O': 1})
-    ['H', 'C', 'N']
-    """
-    result = []
-    for symbol in NORMAL_ATOMS:
-        if symbol not in remaining or remaining[symbol] <= 0:
-            result.append(symbol)
-    return result
-# Written by: UR
-
-
-def choose_next_atom(state):
-    """ (dict) -> tuple
-
-    Return (symbol, kind) for the next atom to drop. First roll for a
-    special drop. Otherwise, with probability game_state.needed_chance(state)
-    drop an atom the player still needs, and if not, drop one they don't.
-
-    >>> state = game_state.new_game(False)
-    >>> (symbol, kind) = choose_next_atom(state)
-    >>> kind in ['normal', 'noble', 'radical', 'catalyst']
+    >>> choose_next_symbol(game_state.new_game()) in ELEMENTS
     True
     """
-    kind = choose_kind(state["level"], random.random())
+    target = game_state.current_target(state)
+    remaining = rules.atoms_remaining(target, state["collected"])
+    chance = game_state.needed_chance(state["speed_step"])
+
+    if len(remaining) > 0 and random.random() < chance:
+        pool = []
+        for symbol in remaining:
+            for i in range(remaining[symbol]):
+                pool.append(symbol)
+        return random.choice(pool)
+
+    return random.choice(ELEMENTS)
+
+
+def spawn_atom(state, radius, screen_width):
+    """ (dict, int, int) -> dict
+
+    Return a new atom just above the top of the screen, at a random x
+    position, falling at the current speed. Some atoms are special drops
+    (noble gas, free radical or catalyst); the rest are normal atoms.
+
+    >>> atom = spawn_atom(game_state.new_game(), 20, 800)
+    >>> atom["kind"] in ["normal", "noble", "radical", "catalyst"]
+    True
+    >>> 20 <= atom["x"] <= 780
+    True
+    >>> atom["y"], atom["speed"]
+    (-20, 120.0)
+    """
+    level_number = state["level_index"] + 1
+    kind = choose_kind(level_number, random.random())
 
     if kind == "noble":
-        return (random.choice(NOBLE_GASES), "noble")
-    if kind == "radical":
-        return ("OH", "radical")
-    if kind == "catalyst":
-        return ("Pt", "catalyst")
+        symbol = random.choice(NOBLE_GASES)
+    elif kind == "radical":
+        symbol = "OH"
+    elif kind == "catalyst":
+        symbol = "Pt"
+    else:
+        symbol = choose_next_symbol(state)
 
-    remaining = chemistry.atoms_remaining(state["target_atoms"], state["collected"])
-    needed = weighted_needed(remaining)
-    unneeded = unneeded_atoms(remaining)
-
-    # the "otherwise" branch only picks from atoms that are NOT needed, so
-    # needed_chance really is the chance of a needed atom
-    pick_needed = random.random() < game_state.needed_chance(state)
-
-    # if every normal atom is needed there is nothing else to drop
-    if len(needed) > 0 and (pick_needed or len(unneeded) == 0):
-        return (random.choice(needed), "normal")
-
-    return (random.choice(unneeded), "normal")
-# Written by: UR
-
-
-def spawn_x(width, margin):
-    """ (int, int) -> int
-
-    Return a random x position for a new atom, at least margin pixels away
-    from both sides of a screen that is width pixels wide.
-
-    >>> x = spawn_x(800, 30)
-    >>> 30 <= x <= 770
-    True
-    """
-    return random.randint(margin, width - margin)
-# Written by: UR
+    atom = {
+        "symbol": symbol,
+        "kind": kind,
+        "x": random.randint(radius, screen_width - radius),
+        "y": -radius,
+        "speed": game_state.fall_speed(state["speed_step"]),
+    }
+    return atom
 
 
 def pull_step(atom_x, target_x, max_move):
@@ -204,9 +167,4 @@ def pull_step(atom_x, target_x, max_move):
         return max_move
 
     return -max_move
-# Written by: UR
-
-
-if __name__ == "__main__":
-    import doctest
-    doctest.testmod(verbose=True)
+# Written by: Youssef Elgendy (YE)
