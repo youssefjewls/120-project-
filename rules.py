@@ -1,3 +1,17 @@
+# ------------------------------------------
+# Atom Catcher - CHE120 Final Project
+# University of Waterloo, Ontario
+#
+# Group members:
+#   - Emerson Eliuk (EE)
+#   - Kiera Yoon (KY)
+#   - Umar Rawther (UR)
+#   - Youssef Elgendy (YE)
+#
+# rules.py | the catch rules: is_atom_needed, add_atom, is_molecule_complete, atoms_remaining.
+# Written by: Emerson Eliuk (EE)
+# ------------------------------------------
+
 def is_atom_needed(target, collected, symbol):
     """ (dict, dict, str) -> bool
     Return True iff symbol is in target and fewer of it have been collected

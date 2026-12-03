@@ -1,12 +1,15 @@
 """
 CHE 120 - Atom Catcher
-main.py: the game loop and switching between screens.
+main_YE.py: Youssef's version of the game loop and screens.
+The game is run from main.py, which combines this with Umar's version.
 
 Group members:
+    Emerson Eliuk (EE)
+    Kiera Yoon (KY)
     Umar Rawther (UR)
-    Youssef LASTNAME (YL)
-    Emerson LASTNAME (EL)
-    Kiera LASTNAME (KL)
+    Youssef Elgendy (YE)
+
+Written by: Youssef Elgendy (YE)
 
 Run the game with:
     python main.py
@@ -93,7 +96,7 @@ def new_app():
     app["overlay_text"] = ""
     app["overlay_timer"] = 0.0
     return app
-# Written by: UR
+# Written by: Youssef Elgendy (YE)
 
 
 def clear_atoms(app):
@@ -104,7 +107,7 @@ def clear_atoms(app):
     app["atoms"] = []
     app["passing"] = []
     app["spawn_timer"] = FIRST_SPAWN_DELAY
-# Written by: UR
+# Written by: Youssef Elgendy (YE)
 
 
 def start_game(app):
@@ -123,7 +126,7 @@ def start_game(app):
     app["overlay"] = ""
     app["overlay_timer"] = 0.0
     app["screen"] = "playing"
-# Written by: UR
+# Written by: Youssef Elgendy (YE)
 
 
 def show_overlay(app, overlay, text, seconds):
@@ -135,7 +138,7 @@ def show_overlay(app, overlay, text, seconds):
     app["overlay"] = overlay
     app["overlay_text"] = text
     app["overlay_timer"] = seconds
-# Written by: UR
+# Written by: Youssef Elgendy (YE)
 
 
 def explain_if_new(app, kind):
@@ -145,7 +148,7 @@ def explain_if_new(app, kind):
     """
     if game_state.first_time(app["state"], kind):
         show_overlay(app, "message", chemistry.SPECIAL_MESSAGES[kind], MESSAGE_TIME)
-# Written by: UR
+# Written by: Youssef Elgendy (YE)
 
 
 def handle_key(app, key):
@@ -192,7 +195,7 @@ def handle_key(app, key):
     elif screen == "game_over":
         if key in start_keys:
             app["screen"] = "title"
-# Written by: UR
+# Written by: Youssef Elgendy (YE)
 
 
 def move_beaker(app, dt):
@@ -208,7 +211,7 @@ def move_beaker(app, dt):
     if keys[pygame.K_RIGHT] or keys[pygame.K_d]:
         direction += 1
     app["beaker"].move(direction, dt)
-# Written by: UR
+# Written by: Youssef Elgendy (YE)
 
 
 def spawn_atoms(app, dt):
@@ -227,7 +230,7 @@ def spawn_atoms(app, dt):
         speed = game_state.fall_speed(state)
         app["atoms"].append(entities.Atom(symbol, x, ATOM_START_Y, speed, kind))
         app["spawn_timer"] = game_state.spawn_interval(state)
-# Written by: UR
+# Written by: Youssef Elgendy (YE)
 
 
 def pull_needed_atoms(app, dt):
@@ -247,7 +250,7 @@ def pull_needed_atoms(app, dt):
     for atom in app["atoms"]:
         if atom.kind == "normal" and atom.symbol in remaining and remaining[atom.symbol] > 0:
             atom.x += spawner.pull_step(atom.rect().centerx, beaker_centre, max_move)
-# Written by: UR
+# Written by: Youssef Elgendy (YE)
 
 
 def check_catches(app):
@@ -300,7 +303,7 @@ def check_catches(app):
     app["atoms"] = keep
     app["passing"] = keep_passing
     return big_result
-# Written by: UR
+# Written by: Youssef Elgendy (YE)
 
 
 def update_playing(app, dt):
@@ -339,7 +342,7 @@ def update_playing(app, dt):
             app["screen"] = "level_end"
         else:
             show_overlay(app, "fact", "", FACT_CARD_TIME)
-# Written by: UR
+# Written by: Youssef Elgendy (YE)
 
 
 def draw_game(app, window):
@@ -359,7 +362,7 @@ def draw_game(app, window):
             ui.draw_fact_card(window, state["last_completed"])
         elif app["overlay"] == "message":
             ui.draw_message(window, app["overlay_text"])
-# Written by: UR
+# Written by: Youssef Elgendy (YE)
 
 
 def draw(app, window):
@@ -387,7 +390,7 @@ def draw(app, window):
 
     # everything above was drawn off-screen; flip shows it all at once
     pygame.display.flip()
-# Written by: UR
+# Written by: Youssef Elgendy (YE)
 
 
 def main():
@@ -424,7 +427,7 @@ def main():
         draw(app, window)
 
     pygame.quit()
-# Written by: UR
+# Written by: Youssef Elgendy (YE)
 
 
 if __name__ == "__main__":

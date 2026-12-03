@@ -1,13 +1,16 @@
 """
 CHE 120 - Atom Catcher
-spawner.py: decides which atom falls next, where it starts, and how the
+spawner_YE.py: Youssef's version of the spawner. It decides which atom falls next, where it starts, and how the
 catalyst pulls atoms toward the beaker.
+The game uses spawner.py, which combines this with Umar's version.
 
 Group members:
+    Emerson Eliuk (EE)
+    Kiera Yoon (KY)
     Umar Rawther (UR)
-    Youssef LASTNAME (YL)
-    Emerson LASTNAME (EL)
-    Kiera LASTNAME (KL)
+    Youssef Elgendy (YE)
+
+Written by: Youssef Elgendy (YE)
 
 This file never imports pygame, so it can be tested on its own:
     python -m doctest spawner.py -v
@@ -46,7 +49,7 @@ def special_chances(level):
         return (NOBLE_CHANCE * 2, RADICAL_CHANCE * 2, CATALYST_CHANCE * 2)
 
     return (NOBLE_CHANCE, RADICAL_CHANCE, CATALYST_CHANCE)
-# Written by: UR
+# Written by: Youssef Elgendy (YE)
 
 
 def choose_kind(level, roll):
@@ -83,7 +86,7 @@ def choose_kind(level, roll):
         return "catalyst"
     else:
         return "normal"
-# Written by: UR
+# Written by: Youssef Elgendy (YE)
 
 
 def weighted_needed(remaining):
@@ -107,7 +110,7 @@ def weighted_needed(remaining):
         for i in range(remaining[symbol]):
             result.append(symbol)
     return result
-# Written by: UR
+# Written by: Youssef Elgendy (YE)
 
 
 def unneeded_atoms(remaining):
@@ -125,7 +128,7 @@ def unneeded_atoms(remaining):
         if symbol not in remaining or remaining[symbol] <= 0:
             result.append(symbol)
     return result
-# Written by: UR
+# Written by: Youssef Elgendy (YE)
 
 
 def choose_next_atom(state):
@@ -162,7 +165,7 @@ def choose_next_atom(state):
         return (random.choice(needed), "normal")
 
     return (random.choice(unneeded), "normal")
-# Written by: UR
+# Written by: Youssef Elgendy (YE)
 
 
 def spawn_x(width, margin):
@@ -176,7 +179,7 @@ def spawn_x(width, margin):
     True
     """
     return random.randint(margin, width - margin)
-# Written by: UR
+# Written by: Youssef Elgendy (YE)
 
 
 def pull_step(atom_x, target_x, max_move):
@@ -204,7 +207,7 @@ def pull_step(atom_x, target_x, max_move):
         return max_move
 
     return -max_move
-# Written by: UR
+# Written by: Youssef Elgendy (YE)
 
 
 if __name__ == "__main__":

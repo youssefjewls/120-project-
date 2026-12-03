@@ -1,3 +1,17 @@
+# ------------------------------------------
+# Atom Catcher - CHE120 Final Project
+# University of Waterloo, Ontario
+#
+# Group members:
+#   - Emerson Eliuk (EE)
+#   - Kiera Yoon (KY)
+#   - Umar Rawther (UR)
+#   - Youssef Elgendy (YE)
+#
+# highscore.py | saves and loads the best score so it stays after the game closes.
+# Written by: Emerson Eliuk (EE)
+# ------------------------------------------
+
 def save_high_score(path, score):   
     """         
     (str, int) -> NoneType    0 if the file is missing or empty, otherwise the high score is

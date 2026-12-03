@@ -3,10 +3,10 @@
 # University of Waterloo, Ontario
 #
 # Group members:
-#   - Emerson Eliuk
-#   - Kiera Yoon
-#   - Umar Rawther
-#   - Youssef Elgendy
+#   - Emerson Eliuk (EE)
+#   - Kiera Yoon (KY)
+#   - Umar Rawther (UR)
+#   - Youssef Elgendy (YE)
 #
 # main.py | starts the game, runs the game loop and switches between screens.
 # Written by: Umar Rawther (UR)

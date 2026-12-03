@@ -3,10 +3,10 @@
 # University of Waterloo, Ontario
 #
 # Group members:
-#   - Emerson Eliuk
-#   - Kiera Yoon
-#   - Umar Rawther
-#   - Youssef Elgendy
+#   - Emerson Eliuk (EE)
+#   - Kiera Yoon (KY)
+#   - Umar Rawther (UR)
+#   - Youssef Elgendy (YE)
 #
 # game_state.py | score, lives, streak and difficulty.
 # Written by: Umar Rawther (UR)

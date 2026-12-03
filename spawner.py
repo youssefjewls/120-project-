@@ -3,10 +3,10 @@
 # University of Waterloo, Ontario
 #
 # Group members:
-#   - Emerson Eliuk
-#   - Kiera Yoon
-#   - Umar Rawther
-#   - Youssef Elgendy
+#   - Emerson Eliuk (EE)
+#   - Kiera Yoon (KY)
+#   - Umar Rawther (UR)
+#   - Youssef Elgendy (YE)
 #
 # spawner.py | decides which atom falls next and creates new atoms.
 # Written by: Umar Rawther (UR) and Youssef Elgendy (YE)

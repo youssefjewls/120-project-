@@ -1,3 +1,17 @@
+# ------------------------------------------
+# Atom Catcher - CHE120 Final Project
+# University of Waterloo, Ontario
+#
+# Group members:
+#   - Emerson Eliuk (EE)
+#   - Kiera Yoon (KY)
+#   - Umar Rawther (UR)
+#   - Youssef Elgendy (YE)
+#
+# chemistry.py | element, molecule and level data, and the formula display functions.
+# Written by: Kiera Yoon (KY)
+# ------------------------------------------
+
 SUBSCRIPTS = { # Dictionary that pairs normal digits with subscript digits for formatting chemical formulas
     "0": "₀",
     "1": "₁",
