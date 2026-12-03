@@ -189,8 +189,8 @@ def format_formula(formula): # Takes the plain formula without any subscripts an
     'CH₄'
     >>> format_formula('O2')
     'O₂'
-    # Written by: Kiera
     """
+    # Written by: Kiera
     result = "" # Creates empty string to build new formula
     for ch in formula: # Iterates through each character in the formula one at a time
         if ch in SUBSCRIPTS: # Checks if the current character is a digit that has a subscript equivalent
@@ -209,8 +209,8 @@ def molar_mass(atoms): # Takes a dictionary of atoms and their counts and return
     18.015
     >>> molar_mass({'C': 1, 'H': 4})
     16.043
-    # Written by: Kiera
     """
+    # Written by: Kiera
     total = 0.0 # Initializes a variable to hold the total molar mass
     for symbol, count in atoms.items(): # Iterates through each atom in the dictionary, where symbol is the atom's symbol and count is the number of atoms
         total = total + ELEMENTS[symbol]["mass"] * count # Adds the molar mass of the current atom multiplied by its count to the total
@@ -225,8 +225,8 @@ def fact_card_lines(formula): # Takes a formula and returns a list of strings th
     'NH₃ — Ammonia'
     >>> '17.031 g/mol' in fact_card_lines('NH3')[1]
     True
-    # Written by: Kiera
     """
+    # Written by: Kiera
     mol = MOLECULES[formula] # Looks up the molecule in the MOLECULES dictionary using the formula as the key
     pretty_formula = format_formula(formula) # Converts the formula to a pretty format with subscript digits
     mass = molar_mass(mol["atoms"]) # Calculates the molar mass of the molecule using its atom-count dictionary
