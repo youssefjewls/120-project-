@@ -91,11 +91,11 @@ def add_points(state, points):
     >>> s["score"], s["lives"]
     (1000, 3)
     """
-    state["score"] += points
-    while state["score"] >= state["next_life_at"]:
-        state["next_life_at"] += 1000
-        if state["lives"] < 3:
-            state["lives"] += 1
+    state["score"] += points # add the points to the score
+    while state["score"] >= state["next_life_at"]: # while, not if: one big bonus can cross more than one 1,000-point mark
+        state["next_life_at"] += 1000 # the next extra life is 1,000 points further on
+        if state["lives"] < 3: # lives are capped at 3
+            state["lives"] += 1 # give back a life
 
 def lose_life(state):
     """ (dict) -> NoneType
@@ -110,7 +110,7 @@ def lose_life(state):
     """
     state["lives"] -= 1 # Lose a life.
     state["streak"] = 0 # Reset the streak to 0 when a life is lost.
-    state["speed_step"] = max(0, state["speed_step"] - 2) # Decreases the speed by a step of 2. Max is used to keep speed step from going below 0.
+    state["speed_step"] = max(0, state["speed_step"] - 2) # slow down by 2 steps; max stops it going below 0
 
 
 def fall_speed(step):
@@ -169,7 +169,7 @@ def current_target(state):
     >>> current_target(new_game())
     {'H': 2, 'O': 1}
     """
-    return chemistry.MOLECULES[state["target_formula"]]["atoms"]
+    return chemistry.MOLECULES[state["target_formula"]]["atoms"] # atom counts for the molecule being built, e.g. {'H': 2, 'O': 1}
 
 
 def on_catch(state, symbol, kind="normal"):
@@ -208,37 +208,37 @@ def on_catch(state, symbol, kind="normal"):
     # Free radical: knocks the last atom caught out of the beaker, takes
     # away 50 points and cancels any catalyst. No life is lost.
     if kind == "radical":
-        if len(state["caught_order"]) > 0:
-            last = state["caught_order"].pop()
-            state["collected"][last] = state["collected"][last] - 1
-            if state["collected"][last] == 0:
-                del state["collected"][last]
-        state["score"] = max(0, state["score"] - 50)
-        state["catalyst_timer"] = 0.0
-        return "radical"
+        if len(state["caught_order"]) > 0: # only undo if something has been caught
+            last = state["caught_order"].pop() # the most recent catch
+            state["collected"][last] = state["collected"][last] - 1 # take one of that atom back out
+            if state["collected"][last] == 0: # none of that atom left
+                del state["collected"][last] # so remove its entry completely
+        state["score"] = max(0, state["score"] - 50) # lose 50 points, but never go below 0
+        state["catalyst_timer"] = 0.0 # a radical also cancels the catalyst
+        return "radical" # tell main.py a radical was caught
 
     # Catalyst: pulls needed atoms toward the beaker for 6 seconds.
     if kind == "catalyst":
-        state["catalyst_timer"] = 6.0
-        return "catalyst"
+        state["catalyst_timer"] = 6.0 # the pull lasts 6 seconds
+        return "catalyst" # tell main.py a catalyst was caught
 
-    target = current_target(state)
+    target = current_target(state) # atoms needed for the current molecule
 
     # Emerson's function decides if the atom is needed. This covers both
     # wrong atoms and the "one too many" rule.
-    if not rules.is_atom_needed(target, state["collected"], symbol):
-        lose_life(state)
-        return "wrong"
+    if not rules.is_atom_needed(target, state["collected"], symbol): # wrong atom, or one too many
+        lose_life(state) # lose a life, reset the streak, slow down
+        return "wrong" # main.py flashes the beaker red and clears the screen
 
-    rules.add_atom(state["collected"], symbol)
-    state["caught_order"].append(symbol)
-    state["streak"] = state["streak"] + 1
-    multiplier = streak_multiplier(state["streak"])
-    add_points(state, 10 * multiplier)
+    rules.add_atom(state["collected"], symbol) # count the atom (Emerson's function)
+    state["caught_order"].append(symbol) # remember the order so a radical can undo the last catch
+    state["streak"] = state["streak"] + 1 # one more correct catch in a row
+    multiplier = streak_multiplier(state["streak"]) # x1 to x4, based on the streak
+    add_points(state, 10 * multiplier) # 10 points per atom, times the multiplier
 
-    if rules.is_molecule_complete(target, state["collected"]):
-        level_number = state["level_index"] + 1
-        add_points(state, 100 * level_number * multiplier) # Bonus for finishing the molecule.
+    if rules.is_molecule_complete(target, state["collected"]): # every atom in the molecule has been caught
+        level_number = state["level_index"] + 1 # level_index starts at 0, so add 1
+        add_points(state, 100 * level_number * multiplier) # finishing bonus: bigger on later levels and longer streaks
         state["speed_step"] = state["speed_step"] + 1 # The game speeds up after every finished molecule.
         return "complete"
 
@@ -263,9 +263,9 @@ def next_target(state):
     >>> s["level_index"]
     1
     """
-    state["collected"] = {}
-    state["caught_order"] = []
-    state["molecule_index"] = state["molecule_index"] + 1
+    state["collected"] = {} # empty the beaker for the next molecule
+    state["caught_order"] = [] # nothing to undo in a new molecule
+    state["molecule_index"] = state["molecule_index"] + 1 # move on to the next molecule
 
     # Still molecules left in this level
     if state["molecule_index"] < len(state["level_molecules"]):
@@ -276,6 +276,7 @@ def next_target(state):
     state["level_index"] = state["level_index"] + 1
     state["molecule_index"] = 0
 
+    # Next level's molecules, or Endless mode once every level is done
     if state["level_index"] < len(chemistry.LEVELS):
         state["level_molecules"] = list(chemistry.LEVELS[state["level_index"]]["molecules"])
     else:
@@ -301,9 +302,9 @@ def first_time(state, kind):
     >>> first_time(s, "noble")
     False
     """
-    if kind in state["seen_specials"]:
+    if kind in state["seen_specials"]: # already seen this game, so no message
         return False
-    state["seen_specials"].append(kind)
+    state["seen_specials"].append(kind) # remember it so the message only shows once
     return True
 
 
@@ -318,7 +319,7 @@ def update_timers(state, dt):
     >>> s["catalyst_timer"]
     0.75
     """
-    state["catalyst_timer"] = max(0.0, state["catalyst_timer"] - dt)
+    state["catalyst_timer"] = max(0.0, state["catalyst_timer"] - dt) # count down, stopping at 0
 
 
 def is_game_over(state):

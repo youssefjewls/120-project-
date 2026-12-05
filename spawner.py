@@ -91,16 +91,16 @@ def choose_next_symbol(state):
     >>> choose_next_symbol(game_state.new_game()) in ELEMENTS
     True
     """
-    target = game_state.current_target(state)
-    remaining = rules.atoms_remaining(target, state["collected"])
-    chance = game_state.needed_chance(state["speed_step"])
+    target = game_state.current_target(state) # Get the current target molecule's atom requirements.
+    remaining = rules.atoms_remaining(target, state["collected"]) # Get the atoms that are still needed for the target molecule.
+    chance = game_state.needed_chance(state["speed_step"]) # Get the chance of spawning a needed atom based on the current speed step.
 
-    if len(remaining) > 0 and random.random() < chance:
-        pool = []
-        for symbol in remaining:
-            for i in range(remaining[symbol]):
-                pool.append(symbol)
-        return random.choice(pool)
+    if len(remaining) > 0 and random.random() < chance: # If there are still atoms needed for the target molecule and the random chance is less than the needed chance, spawn a needed atom.
+        pool = [] # one entry per atom still needed, so atoms we need more of are more likely
+        for symbol in remaining: # Loop through each atom that is still needed for the target molecule.
+            for i in range(remaining[symbol]): # Loop through the number of that atom that is still needed for the target molecule.
+                pool.append(symbol) # Add the atom to the pool of possible atoms to spawn.
+        return random.choice(pool) # Return a random atom from the pool of possible atoms to spawn.
 
     return random.choice(ELEMENTS)
 
@@ -120,18 +120,19 @@ def spawn_atom(state, radius, screen_width):
     >>> atom["y"], atom["speed"]
     (-20, 120.0)
     """
-    level_number = state["level_index"] + 1
-    kind = choose_kind(level_number, random.random())
+    level_number = state["level_index"] + 1 # Adds 1 to the level index to get the current level number (since level_index starts at 0).
+    kind = choose_kind(level_number, random.random()) # Chooses the kind of atom to spawn based on the current level number and a random number between 0 and 1.
 
-    if kind == "noble":
-        symbol = random.choice(NOBLE_GASES)
-    elif kind == "radical":
-        symbol = "OH"
-    elif kind == "catalyst":
-        symbol = "Pt"
-    else:
+    if kind == "noble": # Spawns a noble gas atom
+        symbol = random.choice(NOBLE_GASES) # Chooses a random noble gas atom from the list of noble gases.
+    elif kind == "radical": # Spawns a free radical atom
+        symbol = "OH" # Sets the symbol of the free radical atom to "OH" (hydroxyl radical).
+    elif kind == "catalyst": # Spawns a catalyst atom
+        symbol = "Pt" # Sets the symbol of the catalyst atom to "Pt" (platinum).
+    else:  # Spawns a normal atom
         symbol = choose_next_symbol(state)
 
+    # Creates the atom dictionary with its properties.
     atom = {
         "symbol": symbol,
         "kind": kind,

@@ -117,41 +117,41 @@ def main():
                 # What each key does depends on which screen is showing
                 if screen_name == "title":
                     if event.key == pygame.K_RETURN: # Start a new game
-                        state = game_state.new_game()
-                        atoms = []
-                        spawn_timer = 0.5
-                        beaker_x = 400 - beaker_width/2
-                        overlay = ""
-                        overlay_timer = 0.0
-                        new_record = False
-                        screen_name = "playing"
-                    elif event.key == pygame.K_h:
-                        screen_name = "how_to_play"
-                    elif event.key == pygame.K_c:
-                        chemist_mode = not chemist_mode
-                    elif event.key == pygame.K_ESCAPE:
+                        state = game_state.new_game() # Resets the game state to a new game
+                        atoms = [] # Resets the list of atoms to an empty list
+                        spawn_timer = 0.5 # Resets the spawn timer to 0.5 seconds
+                        beaker_x = 400 - beaker_width/2 # Resets the beaker's x position to the center of the screen
+                        overlay = "" # Resets the overlay to an empty string, which means no overlay is showing
+                        overlay_timer = 0.0 # Resets the overlay timer to 0.0 seconds
+                        new_record = False # Resets the new_record variable to False, which means the player has not set a new high score yet
+                        screen_name = "playing" # Switches the screen to the playing screen
+                    elif event.key == pygame.K_h: # Switch to the how_to_play screen
+                        screen_name = "how_to_play" # Switches the screen to the how_to_play screen
+                    elif event.key == pygame.K_c: # Switch between chemist mode and normal mode
+                        chemist_mode = not chemist_mode # Toggles the chemist_mode variable between True and False, which switches between chemist mode and normal mode
+                    elif event.key == pygame.K_ESCAPE: # Exit the game
                         running = False
 
-                elif screen_name == "how_to_play":
-                    screen_name = "title"
+                elif screen_name == "how_to_play": # Switch back to the title screen
+                    screen_name = "title" # Switches the screen to the title screen
 
-                elif screen_name == "playing":
-                    if event.key == pygame.K_p or event.key == pygame.K_ESCAPE:
-                        screen_name = "paused"
+                elif screen_name == "playing": # Pause the game
+                    if event.key == pygame.K_p or event.key == pygame.K_ESCAPE: # Switches the screen to the paused screen
+                        screen_name = "paused" # Switches the screen to the paused screen
 
                 elif screen_name == "paused":
-                    if event.key == pygame.K_p:
+                    if event.key == pygame.K_p: # P again resumes
                         screen_name = "playing"
-                    elif event.key == pygame.K_ESCAPE:
+                    elif event.key == pygame.K_ESCAPE: # Esc quits to the title (the game is thrown away)
                         screen_name = "title"
 
-                elif screen_name == "level_end":
+                elif screen_name == "level_end": # Enter starts the next level
                     if event.key == pygame.K_RETURN:
-                        atoms = []
-                        spawn_timer = 0.5
+                        atoms = [] # start the new level with an empty sky
+                        spawn_timer = 0.5 # short gap before the first atom falls
                         screen_name = "playing"
 
-                elif screen_name == "game_over":
+                elif screen_name == "game_over": # any key goes back to the title
                     screen_name = "title"
 
         # ---------------- Update (only while playing) ----------------
@@ -213,25 +213,25 @@ def main():
                 # Noble gases are inert, so they fall straight through the beaker
                 if atom["kind"] != "noble" and beaker_hitbox.colliderect(atom_hitbox(atom, atom_radius)): # Checks if the beaker hitbox and the atom hitbox are colliding
                     atoms.remove(atom) # If so, removes the atom from the list of atoms
-                    result = game_state.on_catch(state, atom["symbol"], atom["kind"])
+                    result = game_state.on_catch(state, atom["symbol"], atom["kind"]) # game_state does the scoring; main.py reacts to the result
 
                     if result == "wrong":
                         atoms = [] # Kaboom!: every atom on screen pops after a mistake
-                        flash_timer = FLASH_TIME
-                        if game_state.is_game_over(state):
-                            if state["score"] > high_score:
+                        flash_timer = FLASH_TIME # beaker flashes red for a moment
+                        if game_state.is_game_over(state): # that was the last life
+                            if state["score"] > high_score: # only save if the old record was beaten
                                 high_score = state["score"]
-                                new_record = True
+                                new_record = True # so the game over screen says "New high score!"
                                 highscore.save_high_score(HIGH_SCORE_FILE, state["score"])
                             screen_name = "game_over"
-                        break
+                        break # the atoms list was just emptied, so stop checking catches this frame
 
-                    if result == "complete":
+                    if result == "complete": # molecule finished: pause on a fact card
                         overlay = "fact"
-                        overlay_lines = chemistry.fact_card_lines(state["target_formula"])
+                        overlay_lines = chemistry.fact_card_lines(state["target_formula"]) # Kiera's name, molar mass, shape and fact
                         overlay_timer = FACT_CARD_TIME
-                        atoms = []
-                        break
+                        atoms = [] # clear the screen so the next molecule starts fresh
+                        break # same reason as above: the list was emptied
 
             # Remove atoms that fell off the bottom
             for atom in list(atoms):    # loop over a copy, since we remove from the real list
