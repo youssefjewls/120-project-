@@ -15,7 +15,9 @@
 #
 # Run with:  python main.py
 # Needs: chemistry.py (Kiera), rules.py and highscore.py (Emerson),
-#        game_state.py and spawner.py (Umar, Youssef)
+#        game_state.py, spawner.py and ui.py (Umar, Youssef)
+#
+# main.py decides WHAT happens each frame; ui.py draws it.
 # ------------------------------------------
 
 import pygame
@@ -24,6 +26,7 @@ import rules
 import highscore
 import game_state
 import spawner
+import ui
 
 WIDTH = 800
 HEIGHT = 600
@@ -32,12 +35,6 @@ FACT_CARD_TIME = 3.0   # seconds a fact card stays up after a molecule is finish
 MESSAGE_TIME = 2.5     # seconds a first-time special drop message stays up
 FLASH_TIME = 0.3       # seconds the beaker flashes red after a wrong catch
 
-BACKGROUND = (24, 28, 38)
-TEXT = (235, 235, 235)
-TEXT_DIM = (150, 155, 165)
-GREEN = (80, 200, 120)
-RED = (220, 60, 60)
-SPECIAL_COLOURS = {"OH": (240, 140, 40), "Pt": (200, 200, 210)}  # free radical and catalyst
 
 
 def atom_hitbox(atom, radius):
@@ -59,144 +56,6 @@ def make_beaker_hitbox(beaker_x, beaker_y, beaker_width, opening_height):
     return pygame.Rect(beaker_x, beaker_y, beaker_width, opening_height)
 
 
-def atom_colour(atom):
-    ''' (dict) -> tuple
-
-    Returns the colour to draw an atom in: the CPK colour from Kiera's ELEMENTS
-    data for normal atoms and noble gases, or a set colour for the free
-    radical and the catalyst.
-    '''
-    if atom["symbol"] in chemistry.ELEMENTS:
-        return chemistry.ELEMENTS[atom["symbol"]]["colour"]
-    return SPECIAL_COLOURS[atom["symbol"]]
-
-
-def text_colour_for(background):
-    ''' (tuple) -> tuple
-
-    Returns dark text for a light background and light text for a dark one,
-    so the letter on every atom can be read (hydrogen is white).
-
-    >>> text_colour_for((240, 240, 240))
-    (20, 20, 20)
-    >>> text_colour_for((65, 65, 65))
-    (235, 235, 235)
-    '''
-    if background[0] + background[1] + background[2] > 450:
-        return (20, 20, 20)
-    return TEXT
-
-
-def draw_text(screen, font, text, colour, x, y):
-    ''' (pygame.Surface, pygame.font.Font, str, tuple, int, int) -> NoneType
-
-    Draws one line of text centred at (x, y).
-    '''
-    label = font.render(text, True, colour)
-    screen.blit(label, label.get_rect(center=(x, y)))
-
-
-def wrap_text(font, text, max_width):
-    ''' (pygame.font.Font, str, int) -> list of str
-
-    Splits text into lines that each fit within max_width pixels, so long
-    sentences like the end-of-level text don't run off the screen.
-    '''
-    lines = []
-    line = ""
-    for word in text.split(" "):
-        if line == "":
-            test = word
-        else:
-            test = line + " " + word
-        if font.size(test)[0] <= max_width:
-            line = test
-        else:
-            lines.append(line)
-            line = word
-    if line != "":
-        lines.append(line)
-    return lines
-
-
-def draw_lines(screen, font, lines, colour, y, gap):
-    ''' (pygame.Surface, pygame.font.Font, list, tuple, int, int) -> NoneType
-
-    Draws a list of lines centred on the screen, starting at y and moving
-    down by gap pixels for each line.
-    '''
-    for line in lines:
-        draw_text(screen, font, line, colour, WIDTH // 2, y)
-        y = y + gap
-
-
-def draw_hud(screen, fonts, state, chemist_mode):
-    ''' (pygame.Surface, dict, dict, bool) -> NoneType
-
-    Draws the score, lives, multiplier, level and the target molecule with
-    one slot per atom ([H] [H] [O]). Slots that have been caught turn green.
-    In chemist mode the molecule's name is shown instead of its formula, and
-    empty slots show "?" so the player has to know the formula.
-    '''
-    formula = state["target_formula"]
-    if chemist_mode:
-        title = "Build: " + chemistry.MOLECULES[formula]["name"]
-    else:
-        title = "Build: " + chemistry.format_formula(formula)
-    draw_text(screen, fonts["big"], title, TEXT, WIDTH // 2, 28)
-
-    # One slot per atom in the target, filled in as atoms are caught
-    target = game_state.current_target(state)
-    slots = []
-    for symbol in target:
-        have = 0
-        if symbol in state["collected"]:
-            have = state["collected"][symbol]
-        for i in range(target[symbol]):
-            if i < have:
-                slots.append(("[" + symbol + "]", GREEN))
-            elif chemist_mode:
-                slots.append(("[?]", TEXT_DIM))
-            else:
-                slots.append(("[" + symbol + "]", TEXT_DIM))
-    x = WIDTH // 2 - 30 * (len(slots) - 1)
-    for slot in slots:
-        draw_text(screen, fonts["normal"], slot[0], slot[1], x, 62)
-        x = x + 60
-
-    multiplier = game_state.streak_multiplier(state["streak"])
-    left = [("Score: " + str(state["score"])), ("Lives: " + str(state["lives"])), ("x" + str(multiplier))]
-    y = 16
-    for line in left:
-        label = fonts["normal"].render(line, True, TEXT)
-        screen.blit(label, (16, y))
-        y = y + 28
-
-    level_number = state["level_index"] + 1
-    if state["level_index"] < len(chemistry.LEVELS):
-        theme = chemistry.LEVELS[state["level_index"]]["theme"]
-    else:
-        theme = "Endless"
-    label = fonts["small"].render("Level " + str(level_number) + ": " + theme, True, TEXT_DIM)
-    screen.blit(label, label.get_rect(topright=(WIDTH - 16, 16)))
-
-    if state["catalyst_timer"] > 0:
-        label = fonts["small"].render("Catalyst: " + str(round(state["catalyst_timer"], 1)) + " s", True, GREEN)
-        screen.blit(label, label.get_rect(topright=(WIDTH - 16, 40)))
-
-
-def draw_box(screen, fonts, lines, colour):
-    ''' (pygame.Surface, dict, list, tuple) -> NoneType
-
-    Draws a dark box in the middle of the screen with lines of text in it,
-    used for fact cards and first-time messages.
-    '''
-    box = pygame.Rect(80, 210, WIDTH - 160, 40 + 34 * len(lines))
-    pygame.draw.rect(screen, (40, 46, 60), box)
-    pygame.draw.rect(screen, colour, box, 2)
-    draw_lines(screen, fonts["normal"], lines, colour, box.y + 36, 34)
-
-
 def main():
 
     """ () -> NoneType
@@ -213,15 +72,7 @@ def main():
     clock = pygame.time.Clock() # Variable to help track time and control the frame rate of the game
     running = True # Sets the running variable to True, which will be used to control the main game loop
 
-    # Fonts are made once here, since making fonts every frame is slow.
-    # Segoe UI / Arial are listed first because they can show subscripts like H₂O.
-    fonts = {
-        "title": pygame.font.SysFont("segoeui,arial,dejavusans", 64, bold=True),
-        "big": pygame.font.SysFont("segoeui,arial,dejavusans", 30, bold=True),
-        "normal": pygame.font.SysFont("segoeui,arial,dejavusans", 22),
-        "small": pygame.font.SysFont("segoeui,arial,dejavusans", 18),
-        "atom": pygame.font.SysFont("segoeui,arial,dejavusans", 20, bold=True),
-    }
+    fonts = ui.make_fonts() # Fonts are made once, since making them every frame is slow
 
     # Beaker properties
     beaker_width = 75 # Sets the width of the beaker to 75 pixels
@@ -339,7 +190,7 @@ def main():
                 # The first time each special drop appears, pause and explain it
                 if new_atom["kind"] != "normal" and game_state.first_time(state, new_atom["kind"]):
                     overlay = "message"
-                    overlay_lines = wrap_text(fonts["normal"], chemistry.SPECIAL_DROP_MESSAGES[new_atom["kind"]], WIDTH - 200)
+                    overlay_lines = ui.wrap_text(fonts["normal"], chemistry.SPECIAL_DROP_MESSAGES[new_atom["kind"]], WIDTH - 200)
                     overlay_timer = MESSAGE_TIME
 
             # Catalyst: pull the atoms the player still needs toward the beaker
@@ -391,82 +242,41 @@ def main():
             flash_timer = max(0.0, flash_timer - dt)
 
         # ---------------- Draw ----------------
-        screen.fill(BACKGROUND) # Fills the screen with a dark blue color (RGB: 24, 28, 38)
+        # Every drawing function is in ui.py; main.py only decides which one to call.
+        screen.fill(ui.BACKGROUND) # Fills the screen with a dark blue color
 
         if screen_name == "title":
-            draw_text(screen, fonts["title"], "Atom Catcher", TEXT, WIDTH // 2, 170)
-            draw_text(screen, fonts["normal"], "Enter: play    H: how to play    C: chemist mode    Esc: quit", TEXT_DIM, WIDTH // 2, 290)
-            if chemist_mode:
-                draw_text(screen, fonts["normal"], "Chemist mode: ON (molecules shown by name only)", GREEN, WIDTH // 2, 330)
-            else:
-                draw_text(screen, fonts["normal"], "Chemist mode: OFF", TEXT_DIM, WIDTH // 2, 330)
-            draw_text(screen, fonts["big"], "High score: " + str(high_score), TEXT, WIDTH // 2, 400)
+            ui.draw_title(screen, fonts, high_score, chemist_mode)
 
         elif screen_name == "how_to_play":
-            lines = ["Move the beaker with the arrow keys or A and D.",
-                     "Catch the atoms in the target molecule.",
-                     "A wrong atom, or one too many, costs a life.",
-                     "Every 10 catches in a row raises your multiplier (up to x4).",
-                     "You get a life back every 1,000 points.",
-                     "P pauses the game. F11 switches to full screen.",
-                     "",
-                     "Press any key to go back."]
-            draw_text(screen, fonts["big"], "How to play", TEXT, WIDTH // 2, 90)
-            draw_lines(screen, fonts["normal"], lines, TEXT, 160, 40)
+            ui.draw_how_to_play(screen, fonts)
 
         elif screen_name == "playing" or screen_name == "paused":
             for atom in atoms:
-                colour = atom_colour(atom)
-                centre = (int(atom["x"]), int(atom["y"]))
-                pygame.draw.circle(screen, colour, centre, atom_radius)
-                if atom["kind"] == "noble":
-                    pygame.draw.circle(screen, (220, 180, 255), centre, atom_radius + 4, 2) # glowing ring for noble gases
-                draw_text(screen, fonts["atom"], atom["symbol"], text_colour_for(colour), centre[0], centre[1])
+                ui.draw_atom(screen, fonts, atom, atom_radius)
 
-            if flash_timer > 0:
-                beaker_colour = RED
-            else:
-                beaker_colour = (255, 255, 255)
-            pygame.draw.rect(screen, beaker_colour, (beaker_x, beaker_y, beaker_width, beaker_height), 3) # Draws the beaker (an outline for now)
+            ui.draw_beaker(screen, beaker_x, beaker_y, beaker_width, beaker_height, state, flash_timer > 0)
 
             if show_hitboxes:
                 for atom in atoms:
                     pygame.draw.rect(screen, (255, 0, 0), atom_hitbox(atom, atom_radius), 1) # Draws a red rectangle representing the hitbox of the atom at the specified position and size
                 pygame.draw.rect(screen, (0, 255, 0), make_beaker_hitbox(beaker_x, beaker_y, beaker_width, beaker_opening), 1) # Draws a green rectangle representing the hitbox of the beaker
 
-            draw_hud(screen, fonts, state, chemist_mode)
+            ui.draw_hud(screen, fonts, state, chemist_mode)
 
             if overlay == "fact":
-                draw_box(screen, fonts, overlay_lines, GREEN)
+                ui.draw_box(screen, fonts, overlay_lines, ui.GREEN)
             elif overlay == "message":
-                draw_box(screen, fonts, overlay_lines, (220, 180, 255))
+                ui.draw_box(screen, fonts, overlay_lines, ui.PURPLE)
 
             if screen_name == "paused":
-                draw_text(screen, fonts["title"], "Paused", TEXT, WIDTH // 2, 260)
-                draw_text(screen, fonts["normal"], "P: resume    Esc: back to title", TEXT_DIM, WIDTH // 2, 320)
+                ui.draw_paused(screen, fonts)
 
         elif screen_name == "level_end":
-            finished = state["level_index"] - 1 # next_target has already moved on to the next level
-            if finished < len(chemistry.LEVELS):
-                level = chemistry.LEVELS[finished]
-                end_text = level["end_text"]
-                theme = level["theme"]
-            else:
-                end_text = "Keep going, it only gets faster!"
-                theme = "Endless"
-            draw_text(screen, fonts["big"], "Level complete: " + theme, TEXT, WIDTH // 2, 170)
-            draw_lines(screen, fonts["normal"], wrap_text(fonts["normal"], end_text, WIDTH - 160), TEXT_DIM, 240, 34)
-            draw_text(screen, fonts["normal"], "Press Enter to continue", TEXT, WIDTH // 2, 440)
+            ui.draw_level_end(screen, fonts, state)
 
         elif screen_name == "game_over":
-            draw_text(screen, fonts["title"], "Game over", RED, WIDTH // 2, 190)
-            draw_text(screen, fonts["big"], "Score: " + str(state["score"]), TEXT, WIDTH // 2, 280)
-            draw_text(screen, fonts["normal"], "Reached level " + str(state["level_index"] + 1), TEXT_DIM, WIDTH // 2, 325)
-            if new_record:
-                draw_text(screen, fonts["big"], "New high score!", GREEN, WIDTH // 2, 380)
-            else:
-                draw_text(screen, fonts["normal"], "High score: " + str(high_score), TEXT_DIM, WIDTH // 2, 380)
-            draw_text(screen, fonts["normal"], "Press any key", TEXT_DIM, WIDTH // 2, 450)
+            ui.draw_game_over(screen, fonts, state, high_score, new_record)
 
         pygame.display.flip() # Shows the finished frame on the window. Everything is drawn to a hidden screen first, so the player never sees a half-drawn frame.
 
